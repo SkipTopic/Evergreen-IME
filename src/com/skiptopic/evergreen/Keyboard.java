@@ -251,6 +251,8 @@ public class Keyboard {
         public int popupResId;
         /** Whether this key repeats itself when held down */
         public boolean repeatable;
+        /** Whether holding this key starts voice input (long-press space) */
+        public boolean voice;
 
         
         private final static int[] KEY_STATE_NORMAL_ON = { 
@@ -556,6 +558,7 @@ public class Keyboard {
       key.labelPreview = (String)getValue(mk, "preview", null);
       key.symbol = (String)getValue(mk, "symbol", null);
       key.symbolCode = (Integer)getValue(mk, "symbolCode", 0);
+      key.voice = Boolean.TRUE.equals(getValue(mk, "voice", null));
       
       String s = (String)key.text;
       int c = s.codePointAt(0);

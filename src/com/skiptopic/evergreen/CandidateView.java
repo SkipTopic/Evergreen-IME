@@ -22,6 +22,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
@@ -47,11 +48,11 @@ public class CandidateView extends View {
 
   private CandidateViewListener listener;
   private String[] candidates = null;
+  private String status = null;
   private int highlightIndex;
 
   private Drawable candidateHighlight;
-  private Drawable candidateSeparator;
-  private Paint paint, paintpy;
+  private Paint paint, paintpy, paintSeparator;
 
   private Rect candidateRect[] = new Rect[MAX_CANDIDATE_COUNT];
   private final Rect tmpRect = new Rect();
@@ -70,8 +71,6 @@ public class CandidateView extends View {
     refreshPrefs();
 
     Resources r = context.getResources();
-    candidateHighlight = r.getDrawable(R.drawable.candidate_highlight);
-    candidateSeparator = r.getDrawable(R.drawable.candidate_separator);
 
     paint = new Paint();
     paint.setColor(r.getColor(android.R.color.black));
@@ -85,7 +84,26 @@ public class CandidateView extends View {
     paintpy.setTextSize(r.getDimensionPixelSize(R.dimen.pinyin_text_size));
     paintpy.setStrokeWidth(0);
 
+    paintSeparator = new Paint();
+    paintSeparator.setColor(r.getColor(R.color.pinyin_normal));
+
+    applyTheme(KeyboardTheme.defaults());
     setWillNotDraw(false);
+  }
+
+  /** Applies candidate bar theme colors (text, pinyin, highlight, separator). */
+  public void applyTheme(KeyboardTheme t) {
+    if (t == null) return;
+    paint.setColor(t.candText);
+    paintpy.setColor(t.candPy);
+    paintSeparator.setColor(t.candSeparator);
+    float d = getResources().getDisplayMetrics().density;
+    GradientDrawable hl = new GradientDrawable();
+    hl.setShape(GradientDrawable.RECTANGLE);
+    hl.setColor(t.candHighlight);
+    hl.setCornerRadius(2f * d);
+    candidateHighlight = hl;
+    invalidate();
   }
   
   public void setCandidateViewListener(CandidateViewListener listener) {
@@ -98,10 +116,22 @@ public class CandidateView extends View {
    * @param candidates a string contains 0 to MAX_CANDIDATE_COUNT candidates.
    */
   public void setCandidates(String[] candidates) {
+    this.status = null;
     this.candidates = candidates;
     refreshPrefs();
     updateCandidateWidth();
     removeHighlight();
+  }
+
+  /** Shows a single status line (voice recording / recognizing / error) instead of candidates. */
+  public void setStatus(String text) {
+    this.status = text;
+    this.candidates = null;
+    highlightIndex = -1;
+    refreshPrefs();
+    updateCandidateWidth();
+    invalidate();
+    requestLayout();
   }
 
   private void refreshPrefs() {
@@ -159,6 +189,21 @@ public class CandidateView extends View {
   }
 
   private void drawCandidates(Canvas canvas) {
+    if (status != null) {
+      float base = getCandFontSize();
+      paint.setTextSize(base);
+      float w = paint.measureText(status);
+      int maxW = getWidth() - 12;
+      if (maxW > 0 && w > maxW) {
+        paint.setTextSize(base * maxW / w);
+        w = paint.measureText(status);
+      }
+      float x = (getWidth() - w) / 2;
+      int y = (int) ((getHeight() - paint.getTextSize()) / 2 - paint.ascent());
+      canvas.drawText(status, x, y, paint);
+      return;
+    }
+
     final int count = candidates!=null ? candidates.length : 0;
 
     float size = getCandFontSize();
@@ -167,13 +212,13 @@ public class CandidateView extends View {
     }
 
     if (count > 0) {
-      // Draw the separator at the left edge of the first candidate. 
-      candidateSeparator.setBounds(
+      // Draw the separator at the left edge of the first candidate.
+      canvas.drawRect(
           candidateRect[0].left,
           candidateRect[0].top,
-          candidateRect[0].left + candidateSeparator.getIntrinsicWidth(),
-          candidateRect[0].bottom);
-      candidateSeparator.draw(canvas);
+          candidateRect[0].left + 1,
+          candidateRect[0].bottom,
+          paintSeparator);
     }
 
     boolean hasPy = getCandidatePy(0).length() > 0;
@@ -193,12 +238,12 @@ public class CandidateView extends View {
       }
 
       // Draw the separator at the right edge of each candidate.
-      candidateSeparator.setBounds(
-          candidateRect[i].right - candidateSeparator.getIntrinsicWidth(),
+      canvas.drawRect(
+          candidateRect[i].right - 1,
           candidateRect[i].top,
           candidateRect[i].right,
-          candidateRect[i].bottom);
-      candidateSeparator.draw(canvas);
+          candidateRect[i].bottom,
+          paintSeparator);
     }
   }
 
@@ -233,6 +278,7 @@ public class CandidateView extends View {
 
   @Override
   public boolean onTouchEvent(MotionEvent me) {
+    if (status != null || candidates == null) return true;
     int action = me.getAction();
     int x = (int) me.getX();
     int y = (int) me.getY();
@@ -265,7 +311,7 @@ public class CandidateView extends View {
         r.inset(0, CANDIDATE_TOUCH_OFFSET);
         if (r.contains(x, y)) {
           // Returns -1 if there is no candidate in the hitting rectangle.
-          return (i < candidates.length) ? i : -1;
+          return (candidates != null && i < candidates.length) ? i : -1;
         }
       }
     }

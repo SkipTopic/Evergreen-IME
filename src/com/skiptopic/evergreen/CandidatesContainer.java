@@ -42,6 +42,7 @@ public class CandidatesContainer extends LinearLayout {
   private int currentWordCount;
   private int currentWordSkip;
   private Dictionary dialectDictionary;
+  private KeyboardTheme theme;
 
   public CandidatesContainer(Context context, AttributeSet attrs) {
     super(context, attrs);
@@ -82,6 +83,32 @@ public class CandidatesContainer extends LinearLayout {
     currentWordCount = 0;
     currentWordSkip = 0;
     movePage(0);
+  }
+
+  /** Applies candidate-bar theme colors (background, arrows, pressed highlight). */
+  public void applyTheme(KeyboardTheme t) {
+    theme = t;
+    if (t == null) return;
+    setBackgroundColor(t.candBg);
+    float d = getResources().getDisplayMetrics().density;
+    leftArrow.setBackgroundDrawable(t.arrowBackground(d));
+    rightArrow.setBackgroundDrawable(t.arrowBackground(d));
+    enableArrow(leftArrow, leftArrow.isEnabled());
+    enableArrow(rightArrow, rightArrow.isEnabled());
+  }
+
+  /** Shows a temporary status line (e.g. voice input hint) instead of candidates. */
+  public void showStatus(String text) {
+    if (cursor != null) {
+      cursor.close();
+      cursor = null;
+    }
+    highlightDefault = false;
+    currentWordCount = 0;
+    currentWordSkip = 0;
+    candidateView.setStatus(text);
+    enableArrow(leftArrow, false);
+    enableArrow(rightArrow, false);
   }
 
   public boolean pickHighlighted(int index) {
@@ -155,7 +182,9 @@ public class CandidatesContainer extends LinearLayout {
 
   private void enableArrow(Button arrow, boolean enabled) {
     arrow.setEnabled(enabled);
-    arrow.setTextColor(enabled ? 0xFFFFFFFF : 0x66FFFFFF);
+    int color = theme != null ? theme.candArrow : 0xFFFFFFFF;
+    if (!enabled) color = (color & 0x00FFFFFF) | 0x66000000;
+    arrow.setTextColor(color);
   }
 
 }

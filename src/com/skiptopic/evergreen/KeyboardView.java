@@ -119,6 +119,16 @@ public class KeyboardView extends View {
          * Called when the user quickly moves the finger from down to up.
          */
         void swipeUp();
+
+        /**
+         * Called when a voice key (long-press space) has been held long enough to start recording.
+         */
+        void onVoiceStart();
+
+        /**
+         * Called when the finger is lifted after onVoiceStart().
+         */
+        void onVoiceEnd();
     }
 
     // private static final boolean DEBUG = false;
@@ -190,6 +200,8 @@ public class KeyboardView extends View {
     private int[] mKeyIndices = new int[12];
     private GestureDetector mGestureDetector;
     private int mRepeatKeyIndex = NOT_A_KEY;
+    private int mVoiceKeyIndex = NOT_A_KEY;
+    private boolean mVoiceActive;
     private boolean mAbortKey;
     private Key mInvalidatedKey;
     private Rect mClipRegion = new Rect(0, 0, 0, 0);
@@ -548,6 +560,28 @@ public class KeyboardView extends View {
     public void setTextSize(int size){
       mKeyTextSize = (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, (float) size, Resources.getSystem().getDisplayMetrics());
     }
+
+    /** Applies every theme color (keyboard background, keys, text, preview bubble). */
+    public void applyTheme(KeyboardTheme t) {
+        if (t == null) return;
+        float d = getContext().getResources().getDisplayMetrics().density;
+        setBackgroundDrawable(t.keyboardBackground());
+        mKeyBackground = t.keyBackgroundDrawable(d);
+        mKeyTextColor = t.keyText;
+        mShadowColor = t.keyShadow;
+        mSymbolColor = t.keySymbol;
+        mPaintSymbol.setColor(mSymbolColor);
+        if (mPreviewText != null) {
+            mPreviewText.setTextColor(t.previewText);
+            mPreviewText.setBackgroundDrawable(t.previewBackground(6f * d));
+            int pad = Math.max(1, Math.round(4f * d));
+            mPreviewText.setPadding(pad, 0, pad, 0);
+        }
+        // Force a full redraw with the new colors.
+        mBuffer = null;
+        mDrawPending = true;
+        invalidateAllKeys();
+    }
     
     private void onBufferDraw() {
         if (mBuffer == null) {
@@ -887,6 +921,12 @@ public class KeyboardView extends View {
      */
     protected boolean onLongPress(Key popupKey) {
         Key key = popupKey;
+        if (key.voice) {
+            mVoiceKeyIndex = mCurrentKey;
+            mVoiceActive = true;
+            mKeyboardActionListener.onVoiceStart();
+            return true;
+        }
         if (key.symbolCode != 0) {
             mKeyboardActionListener.onKey(key.symbolCode, null);
             return true;
@@ -932,7 +972,7 @@ public class KeyboardView extends View {
                 mLastMoveTime = mDownTime;
                 mKeyboardActionListener.onPress(keyIndex != NOT_A_KEY ? 
                         mKeys[keyIndex].codes[0] : 0);
-                if (mCurrentKey >= 0 && mKeys[mCurrentKey].repeatable) {
+                if (mCurrentKey >= 0 && mKeys[mCurrentKey].repeatable && !mKeys[mCurrentKey].voice) {
                     mRepeatKeyIndex = mCurrentKey;
                     repeatKey();
                     Message msg = mHandler.obtainMessage(MSG_REPEAT);
@@ -970,7 +1010,7 @@ public class KeyboardView extends View {
                         mRepeatKeyIndex = NOT_A_KEY;
                     }
                 }
-                if (!continueLongPress) {
+                if (!continueLongPress && !mVoiceActive) {
                     // Cancel old longpress
                     mHandler.removeMessages(MSG_LONGPRESS);
                     // Start new longpress if key has changed
@@ -986,6 +1026,16 @@ public class KeyboardView extends View {
                 mHandler.removeMessages(MSG_SHOW_PREVIEW);
                 mHandler.removeMessages(MSG_REPEAT);
                 mHandler.removeMessages(MSG_LONGPRESS);
+                if (mVoiceActive) {
+                    mVoiceActive = false;
+                    mVoiceKeyIndex = NOT_A_KEY;
+                    showPreview(NOT_A_KEY);
+                    Arrays.fill(mKeyIndices, NOT_A_KEY);
+                    invalidateKey(keyIndex);
+                    mRepeatKeyIndex = NOT_A_KEY;
+                    mKeyboardActionListener.onVoiceEnd();
+                    break;
+                }
                 if (keyIndex == mCurrentKey) {
                     mCurrentKeyTime += eventTime - mLastMoveTime;
                 } else {
@@ -1043,6 +1093,8 @@ public class KeyboardView extends View {
         mHandler.removeMessages(MSG_REPEAT);
         mHandler.removeMessages(MSG_LONGPRESS);
         mHandler.removeMessages(MSG_SHOW_PREVIEW);
+        mVoiceActive = false;
+        mVoiceKeyIndex = NOT_A_KEY;
         
         mBuffer = null;
         mCanvas = null;

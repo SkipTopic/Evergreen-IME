@@ -17,15 +17,19 @@
  */
 -->
 
-<LinearLayout android:orientation="vertical"
-        xmlns:android="http://schemas.android.com/apk/res/android"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+        android:layout_width="fill_parent"
+        android:layout_height="fill_parent"
+        android:background="#FFFFFFFF"
         >
 
-    <WebView android:id="@+id/license_view"
-            android:layout_width="wrap_content"
+    <TextView android:id="@+id/license_text"
+            android:layout_width="fill_parent"
             android:layout_height="wrap_content"
+            android:padding="10dip"
+            android:textSize="13sp"
+            android:textColor="#FF222222"
+            android:lineSpacingMultiplier="1.15"
             />
 
-</LinearLayout>
+</ScrollView>

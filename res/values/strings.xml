@@ -21,40 +21,108 @@
     <!-- Titles for IME  -->
     <string name="ime_name">常青输入法</string>
 
-    <!-- Preference settings -->
-    <string name="pref_licensing">授權資訊</string>
-    <string name="pref_vibrate_title">按鍵震動</string>
-    <string name="pref_ui">界面設置</string>
-    <string name="pref_sound_title">按鍵音效</string>
-    <string name="pref_keyboard_preview_title">按鍵提示</string>
-    <string name="pref_keyboard_preview_summary">打字速度較快時建議關閉</string>
-    <string name="pref_py_prompt_title">編碼提示</string>
-    <string name="pref_cand_num">候選項數</string>
-    <string name="pref_cand_font_size">候選字號</string>
-    <string name="pref_cand_max_phrase">候選詞長</string>
+    <!-- 主题 -->
+    <string name="pref_theme">主题</string>
+    <string name="pref_theme_preset">主题方案</string>
+    <string name="theme_preset_dark">默认深色</string>
+    <string name="theme_preset_light">浅色</string>
+    <string name="theme_preset_evergreen">常青绿</string>
+    <string name="theme_preset_indigo">靛蓝</string>
+    <string name="theme_preset_sakura">樱花粉</string>
+    <string name="theme_preset_black">纯黑</string>
+    <string name="theme_preset_custom">自定义</string>
+    <string name="theme_keyboard_bg">键盘背景</string>
+    <string name="theme_key_bg">按键背景</string>
+    <string name="theme_key_bg_pressed">按键按下</string>
+    <string name="theme_key_border">按键边框</string>
+    <string name="theme_key_text">按键文字</string>
+    <string name="theme_key_symbol">按键符号</string>
+    <string name="theme_key_shadow">文字阴影</string>
+    <string name="theme_preview_bg">预览气泡背景</string>
+    <string name="theme_preview_text">预览气泡文字</string>
+    <string name="theme_cand_bg">候选栏背景</string>
+    <string name="theme_cand_text">候选文字</string>
+    <string name="theme_cand_py">候选拼音</string>
+    <string name="theme_cand_highlight">候选高亮</string>
+    <string name="theme_cand_separator">候选分隔线</string>
+    <string name="theme_cand_arrow">候选箭头</string>
+    <string name="theme_custom_color">自定义…</string>
+    <string name="theme_reset_color">恢复默认</string>
+    <string name="theme_custom_title">自定义颜色</string>
+    <string name="theme_custom_hint">如 #336699</string>
+    <string name="theme_color_invalid">格式不对，请输入 #RRGGBB（如 #336699）或 #AARRGGBB</string>
+
+    <!-- 界面 -->
+    <string name="pref_ui">界面</string>
+    <string name="pref_vibrate_title">按键震动</string>
+    <string name="pref_sound_title">按键音效</string>
+    <string name="pref_keyboard_preview_title">按键提示</string>
+    <string name="pref_keyboard_preview_summary">按下时放大显示按键，打字快时可关闭</string>
+    <string name="pref_py_prompt_title">编码提示</string>
+    <string name="pref_py_prompt_summary">在候选项下方显示拼音</string>
+    <string name="pref_cand_num">候选项数</string>
+    <string name="pref_cand_font_size">候选字号</string>
+    <string name="pref_cand_max_phrase">候选显示长度</string>
+    <string name="pref_key_font_size">键盘字号</string>
     <string name="unlimited">不限</string>
-    <string name="pref_key_font_size">鍵盤字號</string>
 
-    <string name="pref_function">功能設置</string>
+    <!-- 功能 -->
+    <string name="pref_function">功能</string>
     <string name="pref_init_chinese">初始中文</string>
-    <string name="pref_full_py_title">全碼輸入</string>
-    <string name="pref_full_py_summary">禁用漸進提示，出字慢時建議开啟</string>
-    <string name="pref_single_title">單字模式</string>
-    <string name="pref_association_title">詞語聯想</string>
-    <string name="pref_sc_title">輸出簡體</string>
-    <string name="pref_commit_py_title">輸出編碼</string>
-    <string name="pref_commit_py_summary">出字時標出編碼，如：拼音(pin yin)</string>
-    <string name="pref_importdb">導入碼表</string>
-    <string name="pref_importdb_summary">從SD卡根目錄導入 *.db 碼表</string>
+    <string name="pref_init_chinese_summary">每次弹出键盘时默认是中文键盘</string>
+    <string name="pref_association_title">词语联想</string>
+    <string name="pref_association_summary">上屏一个字后联想后续词语</string>
+    <string name="pref_single_title">单字模式</string>
+    <string name="pref_single_summary">只显示单字候选，不显示词组</string>
+    <string name="pref_commit_py_title">输出编码</string>
+    <string name="pref_commit_py_summary">上屏时附带拼音，如：拼音(pin yin)</string>
 
-    <string name="set_ime">全局設定</string>
-    <string name="set_schema">設定本方案</string>
-    <string name="other_ime">其他輸入法</string>
-    <string name="pronunciation">【%s】的編碼</string>
-    <string name="close">關閉</string>
-    <string name="initdb_message">正在初始化碼表</string>
-    <string name="importdb_message">正在導入“%s”</string>
-    <string name="importdb_success">碼表導入成功</string>
-    <string name="importdb_failure">碼表導入失敗</string>
+    <!-- 词库 -->
+    <string name="pref_dict">词库</string>
+    <string name="pref_dict_info_title">当前词库</string>
+    <string name="pref_dict_info_summary">汉语拼音 · 55,320 条（AOSP 谷歌拼音，Apache 2.0）</string>
+    <string name="pref_importdb">导入码表</string>
+    <string name="pref_importdb_summary">从 SD 卡根目录导入 *.db 码表</string>
+
+    <!-- 语音 -->
+    <string name="pref_voice">语音</string>
+    <string name="pref_voice_enabled_title">长按空格语音输入</string>
+    <string name="pref_voice_enabled_summary">按住空格键说话，松开后自动转成文字</string>
+    <string name="pref_voice_api_key_title">DeepSeek API Key</string>
+    <string name="pref_voice_api_key_summary">语音识别由 DeepSeek 提供，需填写 API Key</string>
+    <string name="pref_voice_api_key_saved">已保存（已隐藏）</string>
+    <string name="pref_voice_api_key_dialog">填写 DeepSeek API Key</string>
+    <string name="pref_voice_api_key_hint">sk-...</string>
+    <string name="pref_voice_test">测试语音服务</string>
+    <string name="pref_voice_test_summary">检查网络和 API Key 是否可用</string>
+    <string name="voice_no_key">请先在设置里填写 DeepSeek API Key</string>
+    <string name="voice_testing">正在测试…</string>
+    <string name="voice_test_ok">连接成功，API Key 可用</string>
+    <string name="voice_test_fail">测试失败：%s</string>
+    <string name="voice_disabled_hint">语音输入已在设置中关闭</string>
+    <string name="voice_recording_hint">正在录音…松开结束</string>
+    <string name="voice_recognizing">正在识别…</string>
+    <string name="voice_too_short">说话时间太短，请按住多说一会儿</string>
+    <string name="voice_empty">没有听清，请再说一次</string>
+    <string name="voice_failed">识别失败：%s</string>
+    <string name="voice_canceled">已取消</string>
+
+    <!-- 关于 -->
+    <string name="pref_about">关于</string>
+    <string name="pref_about_version">版本</string>
+    <string name="pref_about_desc">常青输入法 · 让老手机永葆青春</string>
+    <string name="pref_licensing">开源许可与词库来源</string>
+    <string name="pref_licensing_summary">Apache 2.0 / libTabe / AOSP 词库</string>
+
+    <string name="set_ime">全局设定</string>
+    <string name="set_schema">设定本方案</string>
+    <string name="other_ime">其他输入法</string>
+    <string name="pronunciation">【%s】的编码</string>
+    <string name="close">关闭</string>
+    <string name="initdb_message">正在初始化词库</string>
+    <string name="importdb_message">正在导入“%s”</string>
+    <string name="importdb_success">词库导入成功</string>
+    <string name="importdb_failure">词库导入失败</string>
+    <string name="importdb_no_files">SD 卡根目录下没有找到 .db 词库文件</string>
 
 </resources>

@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="pref_theme_preset_entries">
+        <item>@string/theme_preset_dark</item>
+        <item>@string/theme_preset_light</item>
+        <item>@string/theme_preset_evergreen</item>
+        <item>@string/theme_preset_indigo</item>
+        <item>@string/theme_preset_sakura</item>
+        <item>@string/theme_preset_black</item>
+    </string-array>
+    <string-array name="pref_theme_preset_values">
+        <item>dark</item>
+        <item>light</item>
+        <item>evergreen</item>
+        <item>indigo</item>
+        <item>sakura</item>
+        <item>black</item>
+    </string-array>
     <string-array name="pref_cand_num_values">
         <item>5</item>
         <item>6</item>
@@ -26,5 +42,21 @@
         <item>24</item>
         <item>26</item>
         <item>28</item>
+    </string-array>
+    <string-array name="pref_cand_max_phrase_values">
+        <item>4</item>
+        <item>6</item>
+        <item>8</item>
+        <item>10</item>
+        <item>12</item>
+        <item>20</item>
+    </string-array>
+    <string-array name="pref_cand_max_phrase_entries">
+        <item>4 个字</item>
+        <item>6 个字</item>
+        <item>8 个字</item>
+        <item>10 个字</item>
+        <item>12 个字</item>
+        <item>@string/unlimited</item>
     </string-array>
 </resources>

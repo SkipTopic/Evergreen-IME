@@ -11,6 +11,9 @@ $Javac = 'D:\Android\jdk17\bin\javac.exe'
 $Java = 'D:\Android\jdk17\bin\java.exe'
 $JarTool = 'D:\Android\jdk17\bin\jar.exe'
 $D8Jar = 'D:\Android\sdk\build-tools\35.0.0\lib\d8.jar'
+$ProvJar = Join-Path $Root 'libs\prov-1.58.0.0.jar'
+$CoreJar = Join-Path $Root 'libs\core-1.58.0.0.jar'
+$R8Rules = Join-Path $Root 'r8-rules.pro'
 $ZipAlign = 'D:\Android\sdk\build-tools\35.0.0\zipalign.exe'
 $ApkSigner = 'D:\Android\sdk\build-tools\35.0.0\apksigner.bat'
 $Ks = Join-Path $Root 'trime-debug.keystore'
@@ -40,16 +43,17 @@ $genFiles = @(Get-ChildItem -Path $Gen -Recurse -Filter *.java | ForEach-Object 
 [IO.File]::WriteAllLines($sourcesFile, ($srcFiles + $genFiles), $argEnc)
 
 Write-Host '[3/7] javac'
-& $Javac -encoding UTF-8 -source 1.7 -target 1.7 -cp $JarSrc -d $Classes "@$sourcesFile"
+& $Javac -encoding UTF-8 -source 1.7 -target 1.7 -cp "$JarSrc;$ProvJar;$CoreJar" -d $Classes "@$sourcesFile"
 if ($LASTEXITCODE -ne 0) { throw "javac failed: $LASTEXITCODE" }
 
-Write-Host '[4/7] jar + d8'
+Write-Host '[4/7] jar + R8'
 $ClassesJar = Join-Path $Out 'classes.jar'
 if (Test-Path $ClassesJar) { Remove-Item -Force $ClassesJar }
 & $JarTool cf $ClassesJar -C $Classes .
 if ($LASTEXITCODE -ne 0) { throw "jar failed: $LASTEXITCODE" }
-& $Java -cp $D8Jar com.android.tools.r8.D8 --release --min-api 6 --lib $JarSrc --output $Dex $ClassesJar
-if ($LASTEXITCODE -ne 0) { throw "d8 failed: $LASTEXITCODE" }
+# R8 裁剪 SpongyCastle（语音网络层 TLS 用），未用到的类会被去掉
+& $Java -cp $D8Jar com.android.tools.r8.R8 --release --min-api 6 --lib $JarSrc --pg-conf $R8Rules --output $Dex $ClassesJar $ProvJar $CoreJar
+if ($LASTEXITCODE -ne 0) { throw "r8 failed: $LASTEXITCODE" }
 
 Write-Host '[5/7] add classes.dex to apk'
 & $JarTool uf $Base -C $Dex classes.dex

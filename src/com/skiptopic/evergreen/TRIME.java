@@ -28,9 +28,12 @@ import android.view.inputmethod.InputMethodManager;
 import android.database.Cursor;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.os.Handler;
+import android.preference.PreferenceManager;
 import android.view.Window;
 import android.view.WindowManager;
 import android.content.Intent;
+import android.widget.Toast;
 
 /**
  * Abstract class extended by all Dialect IME.
@@ -43,6 +46,7 @@ public class TRIME extends InputMethodService implements
   private KeyboardSwitch keyboardSwitch;
   private Dictionary dialectDictionary;
   private SoundMotionEffect effect;
+  private KeyboardTheme keyboardTheme;
   private int orientation;
 
   protected StringBuilder composingText = new StringBuilder();
@@ -54,10 +58,21 @@ public class TRIME extends InputMethodService implements
   private AlertDialog mOptionsDialog;
   private static TRIME self;
 
+  private Handler voiceHandler;
+  private VoiceRecorder voiceRecorder;
+  private VoiceApi.Call voiceCall;
+  private boolean isRecording;
+  private final Runnable clearVoiceStatusTask = new Runnable() {
+    public void run() {
+      clearVoiceStatus();
+    }
+  };
+
   @Override
   public void onCreate() {
     super.onCreate();
     self = this;
+    voiceHandler = new Handler();
     dialectDictionary = new Dictionary(this);
     effect = new SoundMotionEffect(this);
     keyboardSwitch = new KeyboardSwitch(this);
@@ -70,6 +85,7 @@ public class TRIME extends InputMethodService implements
 
   @Override
   public void onDestroy() {
+    cancelVoice();
     super.onDestroy();
     self = null;
   }
@@ -132,6 +148,7 @@ public class TRIME extends InputMethodService implements
     inputView = (KeyboardView) getLayoutInflater().inflate(
         R.layout.input, null);
     inputView.setOnKeyboardActionListener(this);
+    applyThemeToViews();
     return inputView;
   }
 
@@ -140,7 +157,14 @@ public class TRIME extends InputMethodService implements
     candidatesContainer = (CandidatesContainer) getLayoutInflater().inflate(
         R.layout.candidates, null);
     candidatesContainer.setCandidateViewListener(this);
+    applyThemeToViews();
     return candidatesContainer;
+  }
+
+  private void applyThemeToViews() {
+    if (keyboardTheme == null) keyboardTheme = KeyboardTheme.load(this);
+    if (inputView != null) inputView.applyTheme(keyboardTheme);
+    if (candidatesContainer != null) candidatesContainer.applyTheme(keyboardTheme);
   }
     
     @Override
@@ -153,6 +177,8 @@ public class TRIME extends InputMethodService implements
   @Override
   public void onStartInputView(EditorInfo attribute, boolean restarting) {
     super.onStartInputView(attribute, restarting);
+    keyboardTheme = KeyboardTheme.load(this);
+    applyThemeToViews();
     bindKeyboardToInputView();
   }
 
@@ -166,6 +192,7 @@ public class TRIME extends InputMethodService implements
 
   @Override
   public void onFinishInputView(boolean finishingInput) {
+    cancelVoice();
     if (hasComposingText()) commitText(composingText); //退出時上屏
     super.onFinishInputView(finishingInput);
     // Dismiss any pop-ups when the input-view is being finished and hidden.
@@ -203,6 +230,8 @@ public class TRIME extends InputMethodService implements
    */
   private void editorstart(int inputType) {
     dialectDictionary.refreshSettings();
+    keyboardTheme = KeyboardTheme.load(this);
+    applyThemeToViews();
     canCompose = false;
     enterAsLineBreak = false;
 
@@ -398,6 +427,144 @@ public class TRIME extends InputMethodService implements
     // no-op
   }
 
+  // ------------------------------------------------------------ voice input (long-press space)
+
+  private boolean isVoiceEnabled() {
+    return PreferenceManager.getDefaultSharedPreferences(this)
+        .getBoolean("pref_voice_enabled", true);
+  }
+
+  private String getVoiceApiKey() {
+    String k = PreferenceManager.getDefaultSharedPreferences(this)
+        .getString("pref_voice_api_key", "");
+    return k == null ? "" : k.trim();
+  }
+
+  private void showVoiceStatus(String text, long autoClearMs) {
+    if (candidatesContainer == null) {
+      Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+      return;
+    }
+    voiceHandler.removeCallbacks(clearVoiceStatusTask);
+    candidatesContainer.showStatus(text);
+    setCandidatesViewShown(true);
+    if (autoClearMs > 0) voiceHandler.postDelayed(clearVoiceStatusTask, autoClearMs);
+  }
+
+  private void clearVoiceStatus() {
+    voiceHandler.removeCallbacks(clearVoiceStatusTask);
+    if (candidatesContainer == null) return;
+    if (!hasComposingText()) {
+      candidatesContainer.setCandidates(null, false, dialectDictionary);
+      setCandidatesViewShown(false);
+    }
+  }
+
+  public void onVoiceStart() {
+    if (!isVoiceEnabled()) {
+      showVoiceStatus(getString(R.string.voice_disabled_hint), 3000);
+      return;
+    }
+    if (voiceCall != null) {
+      voiceCall.abort();
+      voiceCall = null;
+    }
+    if (isRecording) return;
+    if (getVoiceApiKey().length() == 0) {
+      showVoiceStatus(getString(R.string.voice_no_key), 4000);
+      return;
+    }
+    if (hasComposingText()) escape();
+    VoiceRecorder r = new VoiceRecorder();
+    try {
+      r.start();
+    } catch (Throwable t) {
+      String m = t.getMessage();
+      showVoiceStatus(m != null && m.length() > 0 ? m : "麦克风不可用", 4000);
+      return;
+    }
+    voiceRecorder = r;
+    isRecording = true;
+    showVoiceStatus(getString(R.string.voice_recording_hint), 0);
+  }
+
+  public void onVoiceEnd() {
+    if (!isRecording) return;
+    isRecording = false;
+    VoiceRecorder r = voiceRecorder;
+    voiceRecorder = null;
+    byte[] wav = null;
+    if (r != null) {
+      try {
+        wav = r.stop();
+      } catch (Throwable t) {
+        wav = null;
+      }
+    }
+    if (wav == null || wav.length <= 44) {
+      showVoiceStatus(getString(R.string.voice_too_short), 3000);
+      return;
+    }
+    int sampleRate = (wav[24] & 0xff) | ((wav[25] & 0xff) << 8)
+        | ((wav[26] & 0xff) << 16) | ((wav[27] & 0xff) << 24);
+    int dataBytes = wav.length - 44;
+    int minBytes = sampleRate > 0 ? (sampleRate * 2 * 2 / 10) : 4000; // >= ~0.2 s of audio
+    if (dataBytes < minBytes) {
+      showVoiceStatus(getString(R.string.voice_too_short), 3000);
+      return;
+    }
+    final String key = getVoiceApiKey();
+    if (key.length() == 0) {
+      showVoiceStatus(getString(R.string.voice_no_key), 4000);
+      return;
+    }
+    showVoiceStatus(getString(R.string.voice_recognizing), 0);
+    final byte[] audio = wav;
+    final VoiceApi.Call call = new VoiceApi.Call();
+    voiceCall = call;
+    new Thread(new Runnable() {
+      public void run() {
+        final VoiceApi.Result res = VoiceApi.transcribe(key, audio, call);
+        voiceHandler.post(new Runnable() {
+          public void run() {
+            if (voiceCall == call) voiceCall = null;
+            if (res.stopped) {
+              showVoiceStatus(getString(R.string.voice_canceled), 1500);
+              return;
+            }
+            if (res.error != null) {
+              showVoiceStatus(getString(R.string.voice_failed, res.error), 5000);
+              return;
+            }
+            String text = res.text == null ? "" : res.text.trim();
+            if (text.length() == 0) {
+              showVoiceStatus(getString(R.string.voice_empty), 3000);
+              return;
+            }
+            clearVoiceStatus();
+            commitText(text);
+          }
+        });
+      }
+    }, "evergreen-asr").start();
+  }
+
+  private void cancelVoice() {
+    if (isRecording) {
+      isRecording = false;
+      VoiceRecorder r = voiceRecorder;
+      voiceRecorder = null;
+      if (r != null) {
+        try { r.cancel(); } catch (Throwable ignore) {}
+      }
+    }
+    if (voiceCall != null) {
+      voiceCall.abort();
+      voiceCall = null;
+    }
+    if (voiceHandler != null) voiceHandler.removeCallbacks(clearVoiceStatusTask);
+  }
+
   public void swipeLeft() {
     // no-op
   }
@@ -480,36 +647,19 @@ public class TRIME extends InputMethodService implements
             .setTitle(R.string.ime_name)
             //.setIcon(android.R.drawable.ic_menu_preferences)
             .setCancelable(true)
-            .setNegativeButton(R.string.other_ime, new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface di, int id) {
-                    di.dismiss();
-                    ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker();
-                }
-            })
-            .setPositiveButton(R.string.set_ime, new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface di, int id) {
-                    di.dismiss();
-                    Intent iSetting = new Intent();
-                    iSetting.setClass(TRIME.this, ImePreferenceActivity.class);
-                    iSetting.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY);
-                    startActivity(iSetting);
-                    escape(); //全局設置時清屏
-                }
-            })
-            .setSingleChoiceItems(dialectDictionary.getSchemas(), dialectDictionary.getSchemaId(), "name",
+            .setItems(new String[]{getString(R.string.set_ime), getString(R.string.other_ime)},
             new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface di, int id) {
                     di.dismiss();
-                    if (dialectDictionary.setSchemaId(id)) {
-                        initKeyboard();
-                        bindKeyboardToInputView();
+                    if (id == 0) {
+                        Intent iSetting = new Intent();
+                        iSetting.setClass(TRIME.this, ImePreferenceActivity.class);
+                        iSetting.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY);
+                        startActivity(iSetting);
+                        escape(); //全局设置时清屏
+                    } else {
+                        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker();
                     }
-                }
-            });
-            if (dialectDictionary.getNamedFuzzyRules() != null) builder.setNeutralButton(R.string.set_schema, new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface di, int id) {
-                    di.dismiss();
-                    setSchema();
                 }
             });
         } else {

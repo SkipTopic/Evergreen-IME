@@ -1,32 +1,25 @@
-<!DOCTYPE html>
-<html>
-<title>Licensing</title>
-<style type="text/css">
-* {
--webkit-tap-highlight-color: rgba(0, 0, 0, 0);
-}
+常青输入法（Evergreen IME）：开源许可与词库来源
 
-table {
-width: 100%;
-background-color: #eef;
-font-size: 80%;
-padding: 8px 5px;
-}
+一、程序代码
 
-body {
-margin: 8px 0;
-padding: 0;
-}
+本应用基于 osfans/trime-legacy（同文输入法旧版）修改而来。
 
-h5 {
-margin-left: 6px;
-}
-</style>
-<body>
-<h5>Copyright 2010 Google Inc.</h5>
-<h5>Portions of this application provided under the following licenses:</h5>
-<table summary="Licensing"><tr><td>
-<pre>
+Copyright 2010 Google Inc.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+二、libTabe 词库许可声明
+
 /*
  * Copyrighy (c) 1999 TaBE Project.
  * Copyright (c) 1999 Pai-Hsiang Hsiao.
@@ -96,7 +89,19 @@ margin-left: 6px;
 
 Copyright 1996 Chih-Hao Tsai @ Beckman Institute, University of Illinois
 c-tsai4@uiuc.edu  http://casper.beckman.uiuc.edu/~c-tsai4
-</pre>
-</td></tr></table>
-</body>
-</html>
+
+三、汉语拼音词库
+
+内置汉语拼音词库来自 Android 开源项目（AOSP）PinyinIME 的
+rawdict_utf16_65105_freq.txt，Copyright (C) 2009 The Android Open
+Source Project，Licensed under the Apache License, Version 2.0。
+
+四、在线语音识别
+
+语音输入使用 DeepSeek API（https://api.deepseek.com）的语音识别服务，
+需要用户自行在设置中填写 DeepSeek API Key。API Key 只保存在本机应用
+私有目录中，不会上传到其他地方。
+
+五、其他
+
+完整源代码与许可文件见项目仓库中的 COPYING 文件。
