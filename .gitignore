@@ -1,0 +1,4 @@
+_local/
+build_low/
+*.apk
+*.idsig
