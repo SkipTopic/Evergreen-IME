@@ -29,6 +29,7 @@ import android.database.Cursor;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.preference.PreferenceManager;
 import android.view.Window;
 import android.view.WindowManager;
@@ -59,6 +60,10 @@ public class TRIME extends InputMethodService implements
   private static TRIME self;
 
   private Handler voiceHandler;
+  private HandlerThread dictThread;
+  private Handler dictHandler;
+  private Handler mainHandler;
+  private volatile int querySeq;
   private VoiceRecorder voiceRecorder;
   private VoiceApi.Call voiceCall;
   private boolean isRecording;
@@ -73,6 +78,10 @@ public class TRIME extends InputMethodService implements
     super.onCreate();
     self = this;
     voiceHandler = new Handler();
+    mainHandler = new Handler();
+    dictThread = new HandlerThread("evergreen-dict");
+    dictThread.start();
+    dictHandler = new Handler(dictThread.getLooper());
     dialectDictionary = new Dictionary(this);
     effect = new SoundMotionEffect(this);
     keyboardSwitch = new KeyboardSwitch(this);
@@ -86,6 +95,9 @@ public class TRIME extends InputMethodService implements
   @Override
   public void onDestroy() {
     cancelVoice();
+    cancelPendingQuery();
+    if (dictHandler != null) dictHandler.removeCallbacksAndMessages(null);
+    if (dictThread != null) dictThread.quit();
     super.onDestroy();
     self = null;
   }
@@ -404,13 +416,8 @@ public class TRIME extends InputMethodService implements
         if (s != null) {
             composingText.setLength(0);
             composingText.append(s);
-            Cursor cursor = dialectDictionary.getWord(composingText);
-            setCandidates(cursor, true);
-            if (dialectDictionary.isAutoSelect(composingText) && cursor != null && cursor.getCount() == 1) {
-                if (candidatesContainer != null) candidatesContainer.pickHighlighted(0);
-            } else {
-                updateComposingText();
-            }
+            updateComposingText(); // show the letters immediately; candidates are looked up in background
+            requestCandidates(s);
         }
     } else {
         if (candidatesContainer != null) candidatesContainer.pickHighlighted(-1);
@@ -603,6 +610,7 @@ public class TRIME extends InputMethodService implements
   }
 
   public void clearComposingText() {
+    cancelPendingQuery();
     if (hasComposingText()) {
       // Clear composing only when there's composing-text to avoid the selected
       // text being cleared unexpectedly.
@@ -635,6 +643,46 @@ public class TRIME extends InputMethodService implements
     if (candidatesContainer != null) {
       candidatesContainer.setCandidates(cursor, highlightDefault, dialectDictionary);
       setCandidatesViewShown(canCompose && isChinese());
+    }
+  }
+
+  private void cancelPendingQuery() {
+    querySeq++;
+  }
+
+  /** Looks up candidates on a single background thread; only the latest request wins. */
+  private void requestCandidates(final String query) {
+    final int seq = ++querySeq;
+    if (dictHandler == null) {
+      applyCandidates(query, dialectDictionary.getWord(query));
+      return;
+    }
+    dictHandler.removeCallbacksAndMessages(null);
+    dictHandler.post(new Runnable() {
+      public void run() {
+        if (seq != querySeq) return;
+        final Cursor cursor = dialectDictionary.getWord(query);
+        if (seq != querySeq) {
+          if (cursor != null) cursor.close();
+          return;
+        }
+        mainHandler.post(new Runnable() {
+          public void run() {
+            if (seq != querySeq || !query.equals(composingText.toString())) {
+              if (cursor != null) cursor.close();
+              return;
+            }
+            applyCandidates(query, cursor);
+          }
+        });
+      }
+    });
+  }
+
+  private void applyCandidates(String query, Cursor cursor) {
+    setCandidates(cursor, true);
+    if (dialectDictionary.isAutoSelect(query) && cursor != null && cursor.getCount() == 1) {
+      if (candidatesContainer != null) candidatesContainer.pickHighlighted(0);
     }
   }
 

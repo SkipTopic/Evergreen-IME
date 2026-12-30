@@ -895,7 +895,7 @@ public class KeyboardView extends View {
         mInvalidatedKey = key;
         mDirtyRect.union(key.x + getPaddingLeft(), key.y + getPaddingTop(), 
                 key.x + key.width + getPaddingLeft(), key.y + key.height + getPaddingTop());
-        onBufferDraw();
+        mDrawPending = true;
         invalidate(key.x + getPaddingLeft(), key.y + getPaddingTop(), 
                 key.x + key.width + getPaddingLeft(), key.y + key.height + getPaddingTop());
     }

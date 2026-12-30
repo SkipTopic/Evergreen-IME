@@ -33,7 +33,7 @@ if (Test-Path $Final) { Remove-Item -Force $Final }
 $argEnc = [Text.Encoding]::Default
 
 Write-Host '[1/7] aapt package resources'
-& $Aapt package -f -m -J $Gen -M (Join-Path $Root 'AndroidManifest.xml') -S (Join-Path $Root 'res') -A (Join-Path $Root 'assets') -I $JarRes --min-sdk-version 6 --target-sdk-version 21 --utf16 --auto-add-overlay -0 db -F $Base
+& $Aapt package -f -m -J $Gen -M (Join-Path $Root 'AndroidManifest.xml') -S (Join-Path $Root 'res') -A (Join-Path $Root 'assets') -I $JarRes --min-sdk-version 6 --target-sdk-version 21 --utf16 --auto-add-overlay -0 db -0 idx -F $Base
 if ($LASTEXITCODE -ne 0) { throw "aapt failed: $LASTEXITCODE" }
 
 Write-Host '[2/7] collect sources'

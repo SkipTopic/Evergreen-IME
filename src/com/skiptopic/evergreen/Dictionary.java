@@ -23,6 +23,7 @@ import android.preference.PreferenceManager;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.util.Log;
 
 import java.util.regex.*;
 import java.util.ArrayList;
@@ -52,6 +53,10 @@ public class Dictionary {
   private SQLiteDatabase mDatabase;
   private DictionaryHelper mHelper;
   private final SharedPreferences preferences;
+  private Context mContext;
+  private volatile PinyinIndex pinyinIndex;
+  private static volatile PinyinIndex sSharedIndex;
+  private static volatile boolean sIndexLoading;
 
   private Map<String,Object> mSchema, mDefaultSchema;
   private Object keyboard;
@@ -67,6 +72,7 @@ public class Dictionary {
   private boolean commitPy, sc, fullPy, single, association, pyPrompt, keyboardPreview;
 
   protected Dictionary(Context context) {
+    mContext = context;
     preferences = PreferenceManager.getDefaultSharedPreferences(context);
     initDefaultSchema(context);
     mHelper = new DictionaryHelper(context);
@@ -105,8 +111,79 @@ public class Dictionary {
   }
 
   public void init(Context context) {
+    mContext = context;
     mDatabase = mHelper.getReadableDatabase();
     initSchema();
+    startIndexLoad();
+  }
+
+  /** Loads the compact in-memory pinyin index (assets/pinyin.idx) on a background thread. */
+  private void startIndexLoad() {
+    if (pinyinIndex != null || sSharedIndex != null || sIndexLoading) return;
+    sIndexLoading = true;
+    final Context ctx = mContext;
+    Thread t = new Thread(new Runnable() {
+      public void run() {
+        try {
+          byte[] data = readAsset(ctx, "pinyin.idx");
+          PinyinIndex loaded = PinyinIndex.fromBytes(data);
+          sSharedIndex = loaded;
+          pinyinIndex = loaded;
+        } catch (Throwable e) {
+          Log.e("Evergreen", "pinyin.idx load failed", e);
+        }
+      }
+    }, "pinyin-index-load");
+    t.setPriority(Thread.MIN_PRIORITY);
+    t.start();
+  }
+
+  private static byte[] readAsset(Context ctx, String name) throws IOException {
+    android.content.res.AssetFileDescriptor afd = null;
+    InputStream in = null;
+    try {
+      int expected = -1;
+      // Uncompressed asset: openFd gives direct slice of the APK; fall back to open().
+      try {
+        afd = ctx.getAssets().openFd(name);
+        long len = afd.getLength();
+        if (len > 0 && len < 8000000) expected = (int) len;
+        in = afd.createInputStream();
+      } catch (Exception e) {
+        in = ctx.getAssets().open(name);
+      }
+      byte[] data = new byte[expected > 0 ? expected : 1500000];
+      int got = 0;
+      while (expected < 0 ? true : got < expected) {
+        if (got == data.length) {
+          byte[] nb = new byte[data.length + 65536];
+          System.arraycopy(data, 0, nb, 0, got);
+          data = nb;
+        }
+        int r = in.read(data, got, data.length - got);
+        if (r < 0) break;
+        got += r;
+      }
+      if (expected >= 0 && got != expected) throw new IOException("short asset read " + got + "/" + expected);
+      if (got == data.length) return data;
+      byte[] trimmed = new byte[got];
+      System.arraycopy(data, 0, trimmed, 0, got);
+      return trimmed;
+    } finally {
+      if (in != null) try { in.close(); } catch (IOException ignored) { }
+      if (afd != null) try { afd.close(); } catch (IOException ignored) { }
+    }
+  }
+
+  private PinyinIndex getIndexFor(String s) {
+    PinyinIndex idx = pinyinIndex;
+    if (idx == null) idx = sSharedIndex;
+    if (idx == null) return null;
+    if (syllables == null || syllables.isEmpty()) return null;
+    if (lookupRule != null || fuzzyRule != null) return null;
+    if (hasDelimiter()) return null;
+    if (single || pyPrompt) return null;
+    return idx;
   }
 
   public DictionaryHelper getHelper() {
@@ -581,6 +658,16 @@ public class Dictionary {
 
   public Cursor getWord(CharSequence code) {
     String s = code.toString();
+    PinyinIndex idx = getIndexFor(s);
+    if (idx != null) {
+      int[] ranks = new int[PinyinIndex.MAX_RESULTS];
+      int cnt = idx.query(s, ranks);
+      if (cnt == 0) return null;
+      MatrixCursor mc = new MatrixCursor(new String[]{"hz"}, cnt);
+      for (int i = 0; i < cnt; i++) mc.addRow(new Object[]{idx.hanzi(ranks[i])});
+      mc.moveToFirst();
+      return mc;
+    }
     s = translate(s, lookupRule);
     if (fuzzyRule != null) s = fuzzyText(s);
     if (hasDelimiter() && s.contains(getDelimiter())) return getPhrase(s.replace(getDelimiter(), "'"));

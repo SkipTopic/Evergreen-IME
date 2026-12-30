@@ -48,8 +48,11 @@ public class CandidateView extends View {
 
   private CandidateViewListener listener;
   private String[] candidates = null;
+  private String[] candHz = new String[0];
+  private String[] candPy = new String[0];
   private String status = null;
   private int highlightIndex;
+  private String lastSize, lastNum, lastPhrase;
 
   private Drawable candidateHighlight;
   private Paint paint, paintpy, paintSeparator;
@@ -118,9 +121,30 @@ public class CandidateView extends View {
   public void setCandidates(String[] candidates) {
     this.status = null;
     this.candidates = candidates;
+    splitCandidates(candidates);
     refreshPrefs();
     updateCandidateWidth();
     removeHighlight();
+  }
+
+  private void splitCandidates(String[] list) {
+    if (list == null) return;
+    int n = list.length;
+    if (candHz.length < n) {
+      candHz = new String[n];
+      candPy = new String[n];
+    }
+    for (int i = 0; i < n; i++) {
+      String s = list[i];
+      int tab = s.indexOf('\t');
+      if (tab < 0) {
+        candHz[i] = s;
+        candPy[i] = "";
+      } else {
+        candHz[i] = s.substring(0, tab);
+        candPy[i] = s.substring(tab + 1);
+      }
+    }
   }
 
   /** Shows a single status line (voice recording / recognizing / error) instead of candidates. */
@@ -135,11 +159,19 @@ public class CandidateView extends View {
   }
 
   private void refreshPrefs() {
-    int size = Integer.parseInt(preferences.getString(candFontSizeKey, "20"));
+    String sizeStr = preferences.getString(candFontSizeKey, "20");
+    String numStr = preferences.getString(candNumKey, "5");
+    String phraseStr = preferences.getString(candMaxPhraseKey, "8");
+    if (sizeStr == null) sizeStr = "20";
+    if (numStr == null) numStr = "5";
+    if (phraseStr == null) phraseStr = "8";
+    if (sizeStr.equals(lastSize) && numStr.equals(lastNum) && phraseStr.equals(lastPhrase)) return;
+    lastSize = sizeStr; lastNum = numStr; lastPhrase = phraseStr;
+    int size = Integer.parseInt(sizeStr);
     candFontSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
         Resources.getSystem().getDisplayMetrics());
-    candNum = Integer.parseInt(preferences.getString(candNumKey, "5"));
-    candMaxPhrase = Integer.parseInt(preferences.getString(candMaxPhraseKey, "8"));
+    candNum = Integer.parseInt(numStr);
+    candMaxPhrase = Integer.parseInt(phraseStr);
   }
 
   /**
@@ -178,7 +210,6 @@ public class CandidateView extends View {
   private void removeHighlight() {
     highlightIndex = -1;
     invalidate();
-    requestLayout();
   }
 
   private void drawHighlight(Canvas canvas) {
@@ -221,7 +252,7 @@ public class CandidateView extends View {
           paintSeparator);
     }
 
-    boolean hasPy = getCandidatePy(0).length() > 0;
+    boolean hasPy = count > 0 && candPy[0].length() > 0;
     final int y =
         (int) (((getHeight() + (hasPy ? paintpy.getTextSize() : 0) - paint.getTextSize()) / 2) - paint.ascent());
     for (int i = 0; i < count; i++) {
@@ -263,10 +294,16 @@ public class CandidateView extends View {
         final int bottom = getHeight();
 
         // Set the first candidate 1-pixel wider since it'd accommodate two
-        // candidate-separators.  
-        candidateRect[0] = new Rect(0, top, getCandidateWidth(0) + 1, bottom);
-        for (int i = 1, x = candidateRect[0].right; i < getCandNum(); i++) {
-          candidateRect[i] = new Rect(x, top, x += getCandidateWidth(i), bottom);
+        // candidate-separators.
+        int firstRight = getCandidateWidth(0) + 1;
+        if (candidateRect[0] == null) candidateRect[0] = new Rect(0, top, firstRight, bottom);
+        else candidateRect[0].set(0, top, firstRight, bottom);
+        int x = firstRight;
+        for (int i = 1; i < getCandNum(); i++) {
+          int right = x + getCandidateWidth(i);
+          if (candidateRect[i] == null) candidateRect[i] = new Rect(x, top, right, bottom);
+          else candidateRect[i].set(x, top, right, bottom);
+          x = right;
         }
     }
 
@@ -328,11 +365,13 @@ public class CandidateView extends View {
   }
 
   private String getCandidateHz(int index) {
-    return getCandidate(index).split("\t", 2)[0];
+    if (candidates != null && index >= 0 && index < candidates.length && index < candHz.length) return candHz[index];
+    return "";
   }
 
   private String getCandidatePy(int index) {
-    return getCandidate(index).split("\t", 2)[1];
+    if (candidates != null && index >= 0 && index < candidates.length && index < candPy.length) return candPy[index];
+    return "";
   }
 
   public float len(String s) {
