@@ -19,7 +19,7 @@ $ApkSigner = 'D:\Android\sdk\build-tools\35.0.0\apksigner.bat'
 $Ks = Join-Path $Root 'trime-debug.keystore'
 $Base = Join-Path $Out 'base-unsigned.apk'
 $Aligned = Join-Path $Out 'aligned.apk'
-$Final = Join-Path $Out 'Evergreen-IME-0.1.0-test.apk'
+$Final = Join-Path $Out 'Evergreen-IME-1.0.0.apk'
 
 if (-not (Test-Path $Ks)) { throw "keystore not found: $Ks" }
 foreach ($d in @($Gen, $Classes, $Dex)) {
